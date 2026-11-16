@@ -1,0 +1,657 @@
+/* ===== 新版外壳：固定左侧菜单 + 分区页面 =====
+ *
+ * 追加在 styles.css 之后加载：只新增壳层与执行页的类，不改旧组件依赖的规则。
+ * 旧版 .app/.sidebar/.content 仍保留给工作流等内部视图使用，互不覆盖。
+ */
+
+:root {
+  --shell-nav-width: 248px;
+  --shell-gap: 0px;
+  --color-safe: #1a7f37;
+  --color-safe-bg: #f0fff4;
+  --color-safe-border: #b7e4c7;
+  --color-caution: #9a5b00;
+  --color-caution-bg: #fff8ed;
+  --color-caution-border: #ffd6a6;
+  --color-alert-bg: #fff4f2;
+  --color-alert-border: #f4c7c3;
+}
+
+/* 整页固定高度、只有内容区滚动：左侧菜单永远在视口里，不会随长页面滚走。 */
+.app {
+  display: grid;
+  grid-template-columns: var(--shell-nav-width) minmax(0, 1fr);
+  gap: 0;
+  height: 100vh;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+/* ---------- 左侧固定菜单 ---------- */
+
+.sideNav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 14px 14px;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.sideNavBrand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 8px 16px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sideNavMark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--color-surface);
+  background: var(--color-black);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+
+.sideNavBrandText { display: grid; gap: 2px; min-width: 0; }
+.sideNavBrandText strong {
+  overflow: hidden;
+  color: var(--color-black);
+  font-size: 14px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sideNavBrandText small {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sideNavList { display: grid; align-content: start; gap: 3px; }
+
+.sideNavItem {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0 10px;
+  color: var(--color-text);
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: left;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.sideNavItem svg { flex: 0 0 auto; color: var(--color-muted); transition: color .15s ease; }
+.sideNavItem span { flex: 1 1 auto; min-width: 0; }
+.sideNavItem:hover { background: var(--color-bg); }
+.sideNavItem:hover svg { color: var(--color-black); }
+.sideNavItem.active {
+  color: var(--color-surface);
+  background: var(--color-black);
+  border-color: var(--color-black);
+}
+.sideNavItem.active svg { color: var(--color-surface); }
+
+.sideNavBadge {
+  display: inline-grid;
+  min-width: 22px;
+  height: 20px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 999px;
+  padding: 0 6px;
+  color: var(--color-muted);
+  background: var(--color-panel);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+.sideNavBadge.alert { color: #7a4700; background: #ffdca8; }
+.sideNavItem.active .sideNavBadge { color: var(--color-black); background: var(--color-surface); }
+
+.sideNavFooter {
+  display: grid;
+  gap: 1px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sideNavUtility {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 10px;
+  color: var(--color-text);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  transition: background .15s ease, color .15s ease;
+}
+.sideNavUtility svg { flex: 0 0 auto; color: var(--color-muted); }
+.sideNavUtility:hover { background: var(--color-bg); color: var(--color-black); }
+.sideNavUtility:hover svg { color: var(--color-black); }
+.sideNavUtility span { flex: 1 1 auto; }
+
+.sideNavDotWrap { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; }
+.sideNavDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-tertiary);
+}
+.sideNavDot.online { background: var(--color-safe); }
+.sideNavDot.partial { background: var(--color-caution); }
+.sideNavDot.offline { background: var(--color-danger); }
+.sideNavDot.empty { background: var(--color-tertiary); }
+.sideNavDotWrap small { color: var(--color-muted); font-size: 11px; font-weight: 700; }
+
+/* ---------- 右侧内容区 ---------- */
+
+.content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 28px 56px;
+}
+
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.pageHeading { min-width: 0; }
+.pageEyebrow { color: var(--color-muted); font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+.pageHeading h2 {
+  margin: 4px 0 0;
+  color: var(--color-black);
+  font-size: clamp(24px, 2.2vw, 32px);
+  font-weight: 900;
+  line-height: 1.15;
+}
+.pageHeading p { max-width: 66ch; margin: 6px 0 0; color: var(--color-muted); font-size: 13.5px; line-height: 1.5; }
+
+.pageStatus { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; }
+.statusChip {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0 12px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.statusChip:hover { border-color: var(--color-black); box-shadow: var(--shadow-whisper); }
+.statusChip.alert { color: #7a4700; background: #ffdca8; border-color: #f1c37e; }
+
+/* ---------- 工具执行工作台 ---------- */
+
+.toolWorkbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 480px);
+  gap: 20px;
+  align-items: start;
+}
+
+.catalogCard,
+.runPanel,
+.runEmpty,
+.settingsCard,
+.settingsTip {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-whisper);
+}
+
+.catalogCard { padding: 20px 22px; }
+
+.catalogHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.catalogHeader h2 {
+  margin: 0;
+  color: var(--color-black);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.catalogHeader p { margin: 6px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 1.5; }
+.catalogCount { flex: 0 0 auto; color: var(--color-muted); font-size: 12px; font-weight: 800; white-space: nowrap; }
+
+/* 场景卡：先说做什么。最后一张在奇数个数时自动占满一行，不留下半张空卡。 */
+.intentGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.intentCard {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  text-align: left;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease, background .15s ease;
+}
+.intentCard strong { color: var(--color-black); font-size: 13.5px; font-weight: 900; }
+.intentCard p { margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.45; }
+.intentCard small { color: var(--color-muted); font-size: 11px; font-weight: 800; }
+.intentCard:hover { transform: translateY(-1px); border-color: var(--color-black); box-shadow: var(--shadow-whisper); }
+.intentCard.active { border-color: var(--color-black); background: var(--color-surface-muted); box-shadow: inset 3px 0 0 var(--color-black); }
+.intentCard.unavailable { opacity: .55; }
+.intentCard.unavailable:hover { transform: none; border-color: var(--color-border); box-shadow: none; }
+.intentGrid > .intentCard:nth-child(5) { grid-column: 1 / -1; }
+
+.catalogFilters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 180px) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-control);
+  padding: 0 11px;
+  background: var(--color-surface);
+}
+.searchBox svg { flex: 0 0 auto; color: var(--color-muted); }
+.searchBox input { border: 0; padding: 11px 0; background: transparent; }
+.searchBox input:focus { box-shadow: none; }
+.searchBox:focus-within { border-color: var(--color-focus); box-shadow: 0 0 0 3px rgba(37,71,208,.16); }
+.catalogReset { padding: 9px 12px; font-size: 12px; white-space: nowrap; }
+
+.tagFilters.compact { max-height: 78px; overflow-y: auto; padding: 2px 0 6px; margin-bottom: 10px; }
+.tagFilters.compact .tagChip { padding: 5px 9px; font-size: 11px; }
+
+.toolList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(58vh, 620px);
+  overflow-y: auto;
+}
+.toolCard {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  text-align: left;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.toolCard:hover { border-color: var(--color-black); box-shadow: var(--shadow-whisper); }
+.toolCard.active { border-color: var(--color-black); background: var(--color-surface-muted); box-shadow: inset 3px 0 0 var(--color-black); }
+.toolCardHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.toolCardHead strong { color: var(--color-black); font-size: 14px; font-weight: 900; }
+.toolCardDesc {
+  display: block;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toolCardMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; color: var(--color-muted); }
+.toolCardMeta code { color: var(--color-tertiary); font-size: 11px; }
+.toolCardConfirm { color: var(--color-caution); font-weight: 800; }
+
+/* 风险徽标：只读 / 会执行命令 / 会修改目标 */
+.riskChip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.riskChip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.riskChip.compact { padding: 2px 7px; font-size: 10.5px; }
+.riskChip.safe { color: var(--color-safe); border-color: var(--color-safe-border); background: var(--color-safe-bg); }
+.riskChip.caution { color: var(--color-caution); border-color: var(--color-caution-border); background: var(--color-caution-bg); }
+.riskChip.danger { color: var(--color-danger); border-color: var(--color-alert-border); background: var(--color-alert-bg); }
+
+.runColumn { display: grid; gap: 16px; min-width: 0; }
+.runPanel { padding: 18px 20px 0; }
+.runPanelHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.runPanelHead h2 { margin: 2px 0 0; color: var(--color-black); font-size: 18px; font-weight: 900; }
+.runPanelHead .secondary { padding: 7px 11px; font-size: 12px; }
+.stepLabel { color: var(--color-muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+
+/* 步骤条：填完一项自动点亮，错误项标红但不闪烁 */
+.stepBar { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.stepBarItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--color-panel);
+}
+.stepBarIndex {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 11px;
+  font-weight: 900;
+}
+.stepBarText { display: grid; gap: 1px; min-width: 0; }
+.stepBarText strong { color: var(--color-text); font-size: 12.5px; font-weight: 800; }
+.stepBarText small { color: var(--color-muted); font-size: 11px; line-height: 1.35; }
+.stepBarItem.done { border-color: var(--color-safe-border); background: var(--color-safe-bg); }
+.stepBarItem.done .stepBarIndex { color: var(--color-surface); background: var(--color-safe); border-color: var(--color-safe); }
+.stepBarItem.invalid { border-color: var(--color-alert-border); background: var(--color-alert-bg); }
+.stepBarItem.invalid .stepBarIndex { color: var(--color-danger); border-color: var(--color-alert-border); }
+
+.toolIntro { display: grid; gap: 8px; margin-bottom: 12px; }
+.toolIntroHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.toolIntroHead h2 { margin: 0; color: var(--color-black); font-size: 17px; font-weight: 900; line-height: 1.25; }
+.toolIntroId { color: var(--color-tertiary); font-size: 11px; }
+.toolIntroDesc { margin: 0; color: var(--color-text); font-size: 13px; line-height: 1.55; }
+.toolFacts { display: grid; gap: 6px; margin: 0; border: 1px dashed var(--color-border); border-radius: 10px; padding: 10px 12px; }
+.toolFacts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.toolFacts dt { color: var(--color-muted); font-size: 11.5px; font-weight: 800; }
+.toolFacts dd { margin: 0; color: var(--color-text); font-size: 12px; line-height: 1.45; }
+
+.runNextHint {
+  margin: 0 0 14px;
+  border-left: 3px solid var(--color-black);
+  padding: 8px 12px;
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.formSection { display: grid; gap: 10px; margin-bottom: 16px; }
+.formSection > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-black);
+  font-size: 13.5px;
+  font-weight: 900;
+}
+.formSection > h3 small { color: var(--color-muted); font-size: 11.5px; font-weight: 700; }
+
+.paramList { display: grid; gap: 12px; }
+.paramField { position: relative; display: grid; gap: 5px; }
+.paramLabel { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.paramLabel strong { color: var(--color-text); font-size: 13px; font-weight: 800; }
+.paramBadge { border-radius: 999px; padding: 1px 7px; font-size: 10.5px; font-weight: 800; }
+.paramBadge.required { color: var(--color-danger); background: var(--color-alert-bg); }
+.paramBadge.optional { color: var(--color-muted); background: var(--color-panel); }
+.paramKey { color: var(--color-tertiary); font-size: 11px; }
+.paramHint { margin: 0; color: var(--color-muted); font-size: 11.5px; line-height: 1.4; }
+.paramError { margin: 0; color: var(--color-danger); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.paramInputRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.paramReveal { padding: 9px 12px; font-size: 12px; }
+.paramOrder {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--color-tertiary);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+.paramField.hasError input:not([type="checkbox"]), .paramField.hasError select { border-color: rgba(180,35,24,.55); background: var(--color-alert-bg); }
+
+.paramField.switch {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--color-panel);
+}
+.switchLabelRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.switchLabelRow strong { color: var(--color-text); font-size: 12.5px; font-weight: 800; }
+.switchControl { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.switchControl input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switchTrack {
+  display: inline-flex;
+  width: 38px;
+  height: 22px;
+  flex: 0 0 auto;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--color-input-border);
+  transition: background .15s ease;
+}
+.switchThumb { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--color-surface); box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s ease; }
+.switchControl input:checked + .switchTrack { background: var(--color-black); }
+.switchControl input:checked + .switchTrack .switchThumb { transform: translateX(16px); }
+.switchControl input:focus-visible + .switchTrack { outline: 3px solid rgba(37,71,208,.32); outline-offset: 2px; }
+.switchState { color: var(--color-muted); font-size: 11.5px; font-weight: 800; }
+
+.segmented { display: inline-flex; border: 1px solid var(--color-input-border); border-radius: 9px; padding: 2px; background: var(--color-surface); }
+.segmented button {
+  min-width: 56px;
+  border: 0;
+  border-radius: 7px;
+  padding: 5px 12px;
+  color: var(--color-text);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+}
+.segmented button:hover:not(:disabled) { background: var(--color-bg); }
+.segmented button.active { color: var(--color-surface); background: var(--color-black); }
+
+.switchToggleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.switchToggleRow small { color: var(--color-muted); font-size: 11.5px; }
+.linkButton {
+  border: 0;
+  padding: 0;
+  color: var(--color-link);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 执行目标选择器 */
+.targetPicker { position: relative; }
+.targetTrigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-control);
+  padding: 10px 12px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  text-align: left;
+}
+.targetTrigger:hover:not(:disabled), .targetTrigger.open { border-color: var(--color-black); box-shadow: var(--shadow-whisper); }
+.targetTrigger:disabled { cursor: not-allowed; opacity: .6; }
+.targetTriggerIcon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 8px; color: var(--color-muted); background: var(--color-panel); }
+.targetTriggerText { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.targetTriggerText strong { overflow: hidden; color: var(--color-black); font-size: 13px; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+.targetTriggerText small { overflow: hidden; color: var(--color-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.targetTriggerCaret { flex: 0 0 auto; color: var(--color-muted); font-size: 12px; }
+.targetPicker.needsAttention .targetTrigger { border-color: var(--color-alert-border); background: var(--color-alert-bg); }
+.targetWarning { margin: 6px 0 0; color: var(--color-danger); font-size: 11.5px; font-weight: 700; }
+.targetNotice { margin: 6px 0 0; color: var(--color-caution); font-size: 11.5px; font-weight: 700; }
+
+.targetPopover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-standard);
+}
+.targetPopoverHead { display: flex; justify-content: space-between; gap: 10px; padding: 4px 2px 0; color: var(--color-muted); font-size: 11px; font-weight: 800; }
+.targetOptionList { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; }
+.targetChoice {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.targetChoice:hover { background: var(--color-surface-muted); }
+.targetChoice.active { border-color: var(--color-black); background: var(--color-surface-muted); }
+.targetChoice.disabled { cursor: not-allowed; opacity: .55; }
+.targetChoice input { width: auto; flex: 0 0 auto; margin: 3px 0 0; }
+.targetChoice > span { display: grid; gap: 2px; min-width: 0; }
+.targetChoice strong { color: var(--color-text); font-size: 12.5px; font-weight: 800; }
+.targetChoice small { color: var(--color-muted); font-size: 11px; line-height: 1.35; }
+.targetPopoverFoot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding-top: 4px; }
+.targetPopoverFoot button { padding: 7px 11px; font-size: 12px; }
+
+.confirmNotice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+  border: 1px solid var(--color-caution-border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--color-caution);
+  background: var(--color-caution-bg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.confirmNotice svg { flex: 0 0 auto; margin-top: 2px; }
+
+/* 底部执行栏：粘在内容区底部，长表单滚到一半也能点到执行 */
+.runPanelFoot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 -20px;
+  border-top: 1px solid var(--color-border);
+  padding: 12px 20px;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--color-surface);
+}
+.runPanelFootText { min-width: 0; flex: 1 1 200px; }
+.runPanelErrors { color: var(--color-danger); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.runPanelReady { color: var(--color-muted); font-size: 12px; }
+.runPanelActions { display: flex; flex: 0 0 auto; gap: 8px; }
+.runButton { min-width: 116px; }
+
+.runEmpty { padding: 28px 24px; }
+.runEmpty h2 { margin: 0; color: var(--color-black); font-size: 18px; font-weight: 900; }
+.runEmpty p { margin: 8px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.55; }
+.runEmptyHints { display: grid; gap: 10px; margin: 16px 0 18px; padding: 0; list-style: none; }
+.runEmptyHints li { display: grid; gap: 2px; border-left: 2px solid var(--color-border); padding-left: 10px; }
+.runEmptyHints strong { color: var(--color-text); font-size: 12.5px; font-weight: 800; }
+.runEmptyHints span { color: var(--color-muted); font-size: 12px; line-height: 1.45; }
+
+.resultCard { margin-top: 0; }
+.sectionHint { margin: 4px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.45; }
+.resultPanelHeader { align-items: flex-start; }
+
+/* ---------- 平台设置页 ---------- */
+
+.settingsPage { display: grid; gap: 18px; }
+.settingsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.settingsCard { display: grid; gap: 8px; align-content: start; padding: 18px; }
+.settingsCardIcon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: var(--color-black); background: var(--color-panel); }
+.settingsCard h3 { margin: 0; color: var(--color-black); font-size: 15px; font-weight: 900; }
+.settingsCard p { margin: 0; color: var(--color-muted); font-size: 12.5px; line-height: 1.5; }
+.settingsCard small { color: var(--color-tertiary); font-size: 11.5px; line-height: 1.4; }
+.settingsCardAction { justify-self: start; padding: 8px 12px; font-size: 12px; }
+.settingsCard.disabled { opacity: .6; }
+.settingsTip { padding: 16px 18px; }
+.settingsTip h3 { margin: 0; color: var(--color-black); font-size: 14px; font-weight: 900; }
+.settingsTip p { margin: 6px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 1.55; }
+
+/* ---------- 响应式 ---------- */
+
+@media (max-width: 1180px) {
+  .toolWorkbench { grid-template-columns: minmax(0, 1fr); }
+  .toolList { max-height: none; }
+}
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: 76px minmax(0, 1fr); }
+  .sideNavBrandText, .sideNavItem span, .sideNavUtility span:not(.sideNavDotWrap), .sideNavBadge { display: none; }
+  .sideNavItem, .sideNavUtility { justify-content: center; padding: 0; }
+  .sideNavBrand { justify-content: center; padding: 0 0 12px; }
+  .content { padding: 16px 14px 48px; }
+  .pageHeader { flex-direction: column; }
+  .intentGrid { grid-template-columns: minmax(0, 1fr); }
+  .intentGrid > .intentCard:nth-child(5) { grid-column: auto; }
+  .catalogFilters { grid-template-columns: minmax(0, 1fr); }
+  .toolFacts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

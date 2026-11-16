@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import '@xyflow/react/dist/style.css'
 import './styles.css'
+// 新版外壳（固定左侧菜单 + 工具执行工作台）的样式追加在旧样式之后：
+// 只新增类，不覆盖工作流等既有组件依赖的规则。
+import './appShell.css'
 import * as yaml from 'js-yaml'
 import {approveRunNode, bindWorkflowConfigPath, bootstrapAuthTokenFromURL, deleteConfigVersion, deleteJSON, downloadUserWorkflowExport, fetchConfigVersion, fetchConfigVersions, fetchJSON, fetchMarket, fetchMarketSources, fetchNexusShareTargets, fetchRunDetail, fetchRunSummary, postJSON, postMarketInstall, postPluginZip, putJSON, rejectRunNode, rescanPlugins, saveConfigVersion, setDefaultConfigVersion, uploadWorkflowConfigFile} from './api.js'
 import {buildTextDiff, countTextMatches, replaceTextDraft} from './configDiff.js'
@@ -18,18 +21,19 @@ import {useModalEscape} from './useModalEscape.js'
 import {isDraftWindowLocation} from './workflow/draftWindow.js'
 // 审批等待判定放在独立模块里：这里不能直接 import 编辑器，否则懒加载的画布会被打进首屏。
 import {formatApprovalWait, isRunAwaiting, runAwaitingApproval} from './runApproval.js'
+import SideNav, {summarizeSsh} from './nav/SideNav.jsx'
+import {DEFAULT_TAB, hashForTab, tabCounts, tabFromHash, tabMeta} from './nav/tabs.js'
+import ToolCatalog from './tools/ToolCatalog.jsx'
+import TargetPicker from './tools/TargetPicker.jsx'
+import ToolRunPanel from './tools/ToolRunPanel.jsx'
+import SettingsPage from './pages/SettingsPage.jsx'
 
 const WorkflowEditor = React.lazy(() => import('./workflow/WorkflowEditor.jsx'))
 const LiveRunTerminal = React.lazy(() => import('./LiveRunTerminal.jsx'))
 const RunLogView = React.lazy(() => import('./workflow/run/RunLogView.jsx'))
 const DraftWindowShell = React.lazy(() => import('./workflow/DraftWindowShell.jsx'))
 
-const APP_TABS = new Set(['tools', 'workflows', 'config', 'runs'])
-
-function activeTabFromHash() {
-  const tab = String(window.location.hash || '').replace(/^#/, '').split('?')[0]
-  return APP_TABS.has(tab) ? tab : 'tools'
-}
+const activeTabFromHash = () => tabFromHash(window.location.hash)
 
 // 工作流深链的查询参数只认 run：其余 hash 片段（例如 #runs）不带语义，直接忽略。
 export function runIDFromHash(hash) {
@@ -113,6 +117,8 @@ function App() {
   const [runLocal, setRunLocal] = useState(true)
   const [resultExpanded, setResultExpanded] = useState(false)
   const [cancellingToolRun, setCancellingToolRun] = useState(false)
+  // 表单只在第一次点「开始执行」后才显示红色必填提示；刚选中工具时全红只会吓人。
+  const [formTouched, setFormTouched] = useState(false)
   // 待审批运行提到 App 级：用户可能停在工作流管理/全局工具/配置页，只有 App 能覆盖全部 tab。
   const [awaitingRuns, setAwaitingRuns] = useState({total: 0, items: []})
   const [focusRun, setFocusRun] = useState(null)
@@ -322,6 +328,8 @@ function App() {
       next[param.name] = param.default === undefined || param.default === null ? '' : String(param.default)
     })
     setParams(next)
+    // 选了工具就清掉上一次的必填提示，避免新工具一打开就是一片红。
+    setFormTouched(false)
     resetResult()
   }
 
@@ -451,13 +459,237 @@ function App() {
     return <div className="loading">加载控制台...</div>
   }
 
-  const sshSummary = summarizeSshHosts(sshData)
-  const sshButtonTitle = sshError
-    ? `操作机状态加载失败：${sshError}`
-    : sshSummary.total > 0
-      ? `操作机在线 ${sshSummary.online}/${sshSummary.total}，点击配置`
-      : '配置 SSH 操作机'
+  const sshSummary = summarizeSsh(sshData)
+  const meta = tabMeta(activeTab)
+  const navCounts = tabCounts({
+    toolCount: toolEntries.length,
+    workflowCount: visibleWorkflowCount,
+    configCount,
+    awaitingCount: awaitingTotal,
+    hasConfig: hasConfigTab
+  })
+  const settingsOpen = activeTab === 'settings'
 
+  function selectNavTab(tab) {
+    if (tab === 'config') {
+      setConfigSelectedPlugin(null)
+      setConfigSelectedWorkflow(null)
+    }
+    changeTab(tab)
+  }
+
+  return (
+    <div className="app">
+      <SideNav
+        activeTab={activeTab}
+        onSelectTab={selectNavTab}
+        counts={navCounts}
+        awaitingCount={awaitingTotal}
+        brandName={catalog.name}
+        brandSlogan={catalog.description}
+        sshData={sshData}
+        sshError={sshError}
+        onOpenSsh={() => setSshModalOpen(true)}
+        onOpenGlobalEnv={() => setGlobalEnvOpen(true)}
+        onOpenPlugins={() => setPluginModalOpen(true)}
+        onOpenSettings={() => setPlatformSettingsOpen(true)}
+      />
+
+      <main className="content">
+        <header className="pageHeader">
+          <div className="pageHeading">
+            <span className="pageEyebrow">运维控制台</span>
+            <h2>{meta.title}</h2>
+            <p>{meta.description}</p>
+          </div>
+          <div className="pageStatus">
+            <button type="button" className="statusChip" title={sshError ? `操作机状态加载失败：${sshError}` : '管理操作机'} onClick={() => setSshModalOpen(true)}>
+              <i className={`sideNavDot ${sshError ? 'offline' : sshSummary.state}`} aria-hidden="true" />
+              操作机 {sshSummary.text}
+            </button>
+            {awaitingTotal > 0 && (
+              <button type="button" className="statusChip alert" onClick={() => goToAwaitingRun(awaitingRuns.items?.[0])}>
+                待审批 {awaitingTotal}
+              </button>
+            )}
+          </div>
+        </header>
+
+        {shouldShowAwaitingBanner({activeTab, total: awaitingTotal, items: awaitingRuns.items, linkedRunID}) && (
+          <AwaitingApprovalBanner items={awaitingRuns.items} total={awaitingTotal} onGo={goToAwaitingRun} />
+        )}
+
+        {workflowEditorMounted && (
+          <div className={activeTab === 'workflows' ? 'tabPanel active' : 'tabPanel inactive'} aria-hidden={activeTab !== 'workflows'}>
+            <React.Suspense fallback={<section className="card canvasCard"><div className="empty">正在加载工作流画布...</div></section>}>
+              <WorkflowEditor
+                catalog={catalog}
+                activeCategory={activeCategory}
+                hosts={sshData?.hosts || []}
+                setResult={setResult}
+                refreshCatalog={refreshCatalog}
+                openPluginManager={() => setPluginModalOpen(true)}
+                onOpenRunsTab={() => changeTab('runs')}
+                openRunID={linkedRunID}
+                onOpenRun={runID => setLinkedRunID(runID || '')}
+              />
+            </React.Suspense>
+          </div>
+        )}
+
+        {activeTab === 'runs' && (
+          <RunHistoryPanel catalog={catalog} focusRun={focusRun} onAwaitingChanged={refreshAwaitingRuns} />
+        )}
+
+        {activeTab === 'config' && hasConfigTab && (
+          <ConfigPanel
+            catalog={catalog}
+            activeCategory={activeCategory}
+            configSelectedPlugin={configSelectedPlugin}
+            setConfigSelectedPlugin={setConfigSelectedPlugin}
+            configSelectedWorkflow={configSelectedWorkflow}
+            setConfigSelectedWorkflow={setConfigSelectedWorkflow}
+            refreshCatalog={refreshCatalog}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsPage
+            catalog={catalog}
+            sshData={sshData}
+            sshError={sshError}
+            onOpenSsh={() => setSshModalOpen(true)}
+            onOpenGlobalEnv={() => setGlobalEnvOpen(true)}
+            onOpenPlugins={() => setPluginModalOpen(true)}
+            onOpenSettings={() => setPlatformSettingsOpen(true)}
+            onOpenConfig={() => selectNavTab('config')}
+            hasConfig={hasConfigTab}
+          />
+        )}
+
+        {activeTab === 'tools' && (
+          <div className="toolWorkbench">
+            <ToolCatalog
+              tools={catalog.tools || []}
+              entries={entries}
+              totalEntries={toolEntries.length}
+              selectedId={selected?.id || ''}
+              onSelect={selectEntry}
+              searchText={searchText}
+              setSearchText={setSearchText}
+              activeTag={activeTag}
+              setActiveTag={setActiveTag}
+              availableTags={availableTags}
+              activeCategory={activeCategory}
+              categories={catalog.categories || []}
+              onSelectCategory={nextCategory => { setActiveCategory(nextCategory); setActiveTag(''); resetResult() }}
+            />
+            <div className="runColumn">
+              <ToolRunPanel
+                selected={selected}
+                params={params}
+                setParams={setParams}
+                runLocal={runLocal}
+                setRunLocal={setRunLocal}
+                runHosts={runHosts}
+                setRunHosts={setRunHosts}
+                hosts={sshData?.hosts || []}
+                onOpenSsh={() => setSshModalOpen(true)}
+                isRunning={result?.run?.status === 'running' || (result?.batch?.runs || []).some(run => run.status === 'running')}
+                submitAttempted={formTouched}
+                onSubmit={() => { setFormTouched(true); runSelected() }}
+                onCancel={result?.run?.status === 'running' || (result?.batch?.runs || []).some(run => run.status === 'running') ? cancelCurrentToolRun : undefined}
+                isCancelling={cancellingToolRun}
+                onClearSelection={selected ? () => { setSelected(null); resetResult() } : undefined}
+                emptyToolCount={toolEntries.length}
+              />
+              <section className="card resultCard" aria-labelledby="tool-result-title">
+                <div className="cardHeader resultPanelHeader">
+                  <div>
+                    <h3 id="tool-result-title">第 3 步 · 执行结果</h3>
+                    <p className="sectionHint">状态、实时日志与完整响应都在这里；点右上角可以放大查看。</p>
+                  </div>
+                  <button className="secondary iconButton logExpandButton" type="button" aria-label="放大查看日志" title="放大查看日志" onClick={() => setResultExpanded(true)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M8 3H3v5h2V5h3V3Zm13 0h-5v2h3v3h2V3ZM5 16H3v5h5v-2H5v-3Zm16 0h-2v3h-3v2h5v-5Z" />
+                    </svg>
+                  </button>
+                </div>
+                <ResultView result={result} />
+              </section>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {resultExpanded && activeTab !== 'config' && (
+        <div className="modalBackdrop" onMouseDown={event => { if (event.target === event.currentTarget) setResultExpanded(false) }}>
+          <section className="modal resultExpandedModal" role="dialog" aria-modal="true" aria-label="执行结果详情">
+            <div className="modalHeader">
+              <div>
+                <h3>执行结果</h3>
+                <p>放大查看当前运行日志和完整响应。</p>
+              </div>
+              <button className="modalClose" type="button" aria-label="关闭" onClick={() => setResultExpanded(false)}>×</button>
+            </div>
+            <ResultView result={result} expanded />
+          </section>
+        </div>
+      )}
+      {pluginModalOpen && (
+        <PluginManagerModal
+          catalog={catalog}
+          state={pluginUploadState}
+          setState={setPluginUploadState}
+          onClose={() => setPluginModalOpen(false)}
+          onUploaded={async body => {
+            await refreshCatalog({keepCategory: true})
+            setResult({message: JSON.stringify(body, null, 2)})
+          }}
+          onRefresh={async () => {
+            await refreshCatalog({keepCategory: true})
+          }}
+          onChanged={async body => {
+            await refreshCatalog({keepCategory: true})
+            setResult({message: summarizeAPIResponse(body, '插件状态已更新。'), response: body})
+          }}
+        />
+      )}
+      {platformSettingsOpen && (
+        <PlatformSettingsModal
+          onClose={() => setPlatformSettingsOpen(false)}
+          onSaved={async body => {
+            await refreshCatalog()
+            setPlatformSettingsOpen(false)
+            setResult({message: summarizeAPIResponse(body, '平台设置已保存。'), response: body})
+          }}
+        />
+      )}
+      {sshModalOpen && (
+        <SshHostsModal
+          data={sshData}
+          error={sshError}
+          onClose={() => setSshModalOpen(false)}
+          onRefresh={refreshSshStatus}
+        />
+      )}
+      {globalEnvOpen && (
+        <GlobalEnvModal
+          onClose={() => setGlobalEnvOpen(false)}
+          onSaved={async body => {
+            await refreshCatalog()
+            setGlobalEnvOpen(false)
+            setResult({message: summarizeAPIResponse(body, '全局环境已保存。'), response: body})
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+// ===== 旧版首页（分类侧栏 + tab + 工具列表/执行配置两栏）=====
+// 新版固定菜单上线后不再挂载；保留到页面逻辑迁移完成、旧测试改完再整体删除。
+function LegacyAppShell({catalog}) {
   return (
     <div className="app">
       <aside className="sidebar">
@@ -651,7 +883,7 @@ function App() {
   )
 }
 
-function GettingStartedCard({toolCount}) {
+function GettingStartedCardLegacy({toolCount}) {
   return (
     <section className="gettingStarted" aria-labelledby="getting-started-title">
       <div className="gettingStartedCopy">

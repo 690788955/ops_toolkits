@@ -16,9 +16,14 @@ export default defineConfig({
       ignored: ['**/*.tmpdir/**', '**/*.tmp', '**/.*.tmpdir/**']
     },
     proxy: {
+      // 目标可用 VITE_API_PROXY 覆盖：本地 go 服务不一定跑在 8080。
+      // token 由代理注入，前端代码里不需要出现任何口令。
       '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true
+        target: process.env.VITE_API_PROXY || 'http://localhost:8080',
+        changeOrigin: true,
+        headers: {
+          ...(process.env.VITE_API_TOKEN ? { 'X-Ops-Token': process.env.VITE_API_TOKEN } : {})
+        }
       }
     }
   },
