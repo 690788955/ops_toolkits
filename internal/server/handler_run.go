@@ -210,8 +210,12 @@ func handleRunApproval(w http.ResponseWriter, req *http.Request, state *serverSt
 		return
 	}
 	if !state.hasActiveRun(runID) {
-		writeJSON(w, http.StatusConflict, response{Error: "运行任务不在本进程执行（可能已结束或服务已重启），无法提交审批"})
-		return
+		// 重启接管与首个请求可能并发：只要内存里确实有它的闸门，就应该允许提交，
+		// 否则客户点确认会得到 409。
+		if _, waiting := runner.PendingApproval(runID); !waiting {
+			writeJSON(w, http.StatusConflict, response{Error: "运行任务不在本进程执行（可能已结束或服务已重启），无法提交审批"})
+			return
+		}
 	}
 	detail, err := loadRunDetail(state, reg, runID)
 	if err != nil {

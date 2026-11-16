@@ -98,6 +98,10 @@ func (s *serverState) reconcileRunRecord(reg *registry.Registry, id string) (run
 	if s.hasActiveRun(record.ID) {
 		return record, nil
 	}
+	// 服务重启后被接管的审批运行同样“活着”（闸门在内存里），不能按孤儿判死。
+	if _, waiting := runner.PendingApproval(record.ID); waiting {
+		return record, nil
+	}
 	interrupted := markInterruptedRecoveryAttempts(&record)
 	if record.Status != "running" {
 		if interrupted {
@@ -173,14 +177,60 @@ func (s *serverState) reconcileOrphanRuns(reg *registry.Registry) {
 		if (item.Status != "running" && item.Status != runner.RunStatusPending) || s.hasActiveRun(item.ID) {
 			continue
 		}
+		// 已被接管、正在等人工确认的运行不是孤儿：它的闸门在内存里，收掉就等于重新判死。
+		if _, waiting := runner.PendingApproval(item.ID); waiting {
+			continue
+		}
 		_, _ = s.reconcileRunRecord(reg, item.ID)
 	}
 }
 
+// startRunReconciler 在启动接管完成后，把剩下的孤儿运行收敛为失败。
+// 接管由 NewHandler / NewHandlerWithStartupReport 在构造时同步完成，这里只做收敛：
+// 顺序不能反，否则“停在审批节点、服务重启过”的运行会被当异常退出直接判死，
+// 客户那条等了两小时的生产变更就白等了。
 func (s *serverState) startRunReconciler() {
 	go func() {
 		s.reconcileOrphanRuns(s.registry())
 	}()
+}
+
+// resumeOrphanApprovals 读取全部运行记录，把快照完整、只差人工确认的运行重新挂上闸门。
+// 返回的恢复结果写入启动输出，方便现场确认“服务重启后有哪些运行还在等审批”。
+func resumeOrphanApprovals(state *serverState) runner.ApprovalResumeResult {
+	if state == nil || state.registry() == nil {
+		return runner.ApprovalResumeResult{}
+	}
+	reg := state.registry()
+	items, err := runbundle.List(reg)
+	if err != nil {
+		return runner.ApprovalResumeResult{}
+	}
+	records := make([]runner.RunRecord, 0, len(items))
+	for _, item := range items {
+		if !item.AwaitingApproval {
+			continue
+		}
+		record, err := runbundle.LoadRecord(reg, item.ID)
+		if err != nil {
+			continue
+		}
+		records = append(records, record)
+	}
+	if len(records) == 0 {
+		return runner.ApprovalResumeResult{}
+	}
+	// 必须用 state.newRunner：接管后会继续执行下游节点，SSH 等远程执行器要和服务内运行一致，
+	// 裸 runner.New 拿到的是没有远程执行器的实例，重启后下游一旦有远程节点就会失败。
+	// 取消句柄要登记进运行表，否则重启后“取消运行”会因为找不到句柄而一律 409；
+	// 运行结束时再移除，避免已结束的运行永远占着活动表、挡住后续重跑。
+	return state.newRunner(reg).RecoverOrphanApprovalRunsWith(context.Background(), records, func(id string) (string, error) {
+		return runbundle.RunDir(reg, id)
+	}, func(runID string, cancel context.CancelFunc) {
+		state.registerRun(runID, cancel)
+	}, func(runID string) {
+		state.finishRun(runID)
+	})
 }
 
 func saveRunRecord(reg *registry.Registry, record *runner.RunRecord) error {

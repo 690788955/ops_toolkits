@@ -34,6 +34,11 @@ func listRuns(state *serverState, reg *registry.Registry) ([]runbundle.Summary, 
 			out = append(out, item)
 			continue
 		}
+		// 已被接管、正在等人工确认的运行不是孤儿，收敛掉会让审批条凭空消失。
+		if _, waiting := runner.PendingApproval(item.ID); waiting {
+			out = append(out, item)
+			continue
+		}
 		record, err := state.reconcileRunRecord(reg, item.ID)
 		if err != nil {
 			out = append(out, item)

@@ -427,9 +427,9 @@ nodes:
 - 平台接口：`POST /api/runs/<run_id>/approvals/<node_id>/approve`（放行）与 `POST /api/runs/<run_id>/approvals/<node_id>/reject`（驳回，运行失败并停止下游），body 为 `{"note": "备注", "reviewer": "确认人"}`，都可省略。
 - `timeout` 留空表示一直等；填写后超时按节点失败处理。运行被取消（`/api/runs/<run_id>/cancel`）时立即结束等待，状态记为 `cancelled`，不会误记成超时。
 - 驳回、超时都会让节点失败并保留中文原因；通过后下游可引用 `{{ .steps.<id>.approval.status }}`、`{{ .steps.<id>.approval.note }}`、`{{ .steps.<id>.approval.reviewer }}`、`{{ .steps.<id>.approval.waited_ms }}`。
-- 审批闸门只在当前进程内有效：服务重启后等待中的运行会按“异常退出”收敛为失败，`approvals` 里对应条目记为 `cancelled`，需要重新发起运行。
+- 服务重启不会让等待中的审批失效：`opsctl serve` 启动时会扫描运行记录，把“状态仍 running、审批仍 waiting、运行快照完整”的运行重新挂上闸门（启动输出会打印 `已接管重启前等待审批的运行: <run_id>`）。接管后可以从 Web UI 或接口正常确认，放行后流程从该审批节点继续执行下游，等待时长也按原始 `since` 连续计算。快照缺失、节点已删除、已进入恢复流程的记录不会被接管，仍按下面的“异常退出”路径收敛为失败。
 - 只用 CLI（`opsctl run workflow`）跑带审批节点的流程时没有人能点确认，终端会打印等待提示。这类运行不在平台服务进程里：同时开着 `serve` 时，平台会按“不在当前进程执行”把它收敛为失败、把等待中的审批记为 `cancelled`（终端仍在等待，用 Ctrl+C 结束）；需要人工放行请从 Web UI 启动这条工作流。列表项上的 `approval_actionable` 就是给这种情况留的标记，前端会把它显示成不可提交的说明态而不是给一个必然报错的按钮。
-- 校验在 `config.ValidateApprovalConfig`（`internal/config/types.go`），闸门与执行器在 `internal/runner/approval.go`，接口在 `internal/server/handler_run.go`，列表摘要在 `internal/runbundle/runbundle.go` 的 `Summarize`。
+- 校验在 `config.ValidateApprovalConfig`（`internal/config/types.go`），闸门与执行器在 `internal/runner/approval.go`，重启接管在 `internal/runner/approval_resume.go`，接口在 `internal/server/handler_run.go`，列表摘要在 `internal/runbundle/runbundle.go` 的 `Summarize`。
 
 ```bash
 npm install --prefix web

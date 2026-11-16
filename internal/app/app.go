@@ -375,7 +375,12 @@ func serveCommand(opts *options) *cobra.Command {
 		fmt.Fprintf(cmd.OutOrStdout(), "运行目录: %s\n", filepath.Join(reg.BaseDir, filepath.FromSlash(reg.Root.Paths.Runs)))
 		fmt.Fprintf(cmd.OutOrStdout(), "日志目录: %s\n", filepath.Join(reg.BaseDir, filepath.FromSlash(reg.Root.Paths.Logs)))
 		fmt.Fprintf(cmd.OutOrStdout(), "Web UI: http://%s%s/?token=%s\n", resolveDisplayHost(listenAddr), displayPort(listenAddr), token)
-		return server.ListenAndServeWithToken(listenAddr, reg, token)
+		// 启动时就告诉现场“有没有运行被接管”，省得客户以为重启后审批就没了。
+		handler, startupReport := server.NewHandlerWithStartupReport(reg)
+		for _, id := range startupReport() {
+			fmt.Fprintf(cmd.OutOrStdout(), "已接管重启前等待审批的运行: %s\n", id)
+		}
+		return server.ListenAndServeWithTokenAndHandler(listenAddr, handler, token)
 	}}
 	cmd.Flags().StringVar(&addr, "addr", "", "监听地址，例如 0.0.0.0:8080")
 	cmd.Flags().StringVar(&port, "port", "", "监听端口，例如 8080")
