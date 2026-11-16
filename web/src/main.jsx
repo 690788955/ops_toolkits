@@ -26,7 +26,6 @@ import {DEFAULT_TAB, hashForTab, tabCounts, tabFromHash, tabMeta} from './nav/ta
 import ToolCatalog from './tools/ToolCatalog.jsx'
 import TargetPicker from './tools/TargetPicker.jsx'
 import ToolRunPanel from './tools/ToolRunPanel.jsx'
-import SettingsPage from './pages/SettingsPage.jsx'
 
 const WorkflowEditor = React.lazy(() => import('./workflow/WorkflowEditor.jsx'))
 const LiveRunTerminal = React.lazy(() => import('./LiveRunTerminal.jsx'))
@@ -468,7 +467,6 @@ function App() {
     awaitingCount: awaitingTotal,
     hasConfig: hasConfigTab
   })
-  const settingsOpen = activeTab === 'settings'
 
   function selectNavTab(tab) {
     if (tab === 'config') {
@@ -550,20 +548,6 @@ function App() {
             configSelectedWorkflow={configSelectedWorkflow}
             setConfigSelectedWorkflow={setConfigSelectedWorkflow}
             refreshCatalog={refreshCatalog}
-          />
-        )}
-
-        {activeTab === 'settings' && (
-          <SettingsPage
-            catalog={catalog}
-            sshData={sshData}
-            sshError={sshError}
-            onOpenSsh={() => setSshModalOpen(true)}
-            onOpenGlobalEnv={() => setGlobalEnvOpen(true)}
-            onOpenPlugins={() => setPluginModalOpen(true)}
-            onOpenSettings={() => setPlatformSettingsOpen(true)}
-            onOpenConfig={() => selectNavTab('config')}
-            hasConfig={hasConfigTab}
           />
         )}
 

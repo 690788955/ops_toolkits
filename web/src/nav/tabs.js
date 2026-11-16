@@ -31,13 +31,6 @@ export const TABS = [
     title: '配置管理',
     description: '管理插件配置、工作流配置与全局环境，改动前可查看差异。',
     icon: 'settings'
-  },
-  {
-    id: 'settings',
-    label: '平台设置',
-    title: '平台设置',
-    description: '操作机、全局变量、插件与平台参数集中在这里。',
-    icon: 'sliders'
   }
 ]
 
