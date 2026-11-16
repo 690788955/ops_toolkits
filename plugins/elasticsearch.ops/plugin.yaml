@@ -1,0 +1,179 @@
+id: elasticsearch.ops
+name: Elasticsearch 运维工具集
+version: 1.0.0
+description: 基于 Python 3 标准库访问 Elasticsearch 7.14.2 REST API，提供集群只读巡检、索引管理、文档 CRUD 与 JSON DSL 搜索
+author: ops-team
+
+contributes:
+  categories:
+    - id: elasticsearch
+      name: Elasticsearch
+      description: Elasticsearch 集群、索引、文档与搜索操作
+
+  tools:
+    - id: elasticsearch.ops.cluster
+      name: 集群只读信息
+      category: elasticsearch
+      description: 获取 root/version、集群健康状态或 JSON 格式 cat indices，不修改集群
+      tags: [elasticsearch, cluster, health, readonly]
+      command: scripts/cluster.sh
+      args:
+        - "{{ .action }}"
+        - --url
+        - "{{ .url }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --username
+        - "{{ .username }}"
+        - --ca-cert
+        - "{{ .ca_cert }}"
+        - --insecure
+        - "{{ .insecure }}"
+      workdir: .
+      timeout: 1m
+      parameters:
+        - {name: action, type: string, description: "root/version/health/cat_indices", required: true, default: root, options: [root, version, health, cat_indices]}
+        - {name: url, type: string, description: ES 基础 URL，不得嵌入凭据, required: false, default: "http://127.0.0.1:9200"}
+        - {name: timeout, type: string, description: 单次请求超时秒数, required: false, default: "30"}
+        - {name: username, type: string, description: Basic 用户名；密码仅从 ES_PASSWORD 环境变量读取, required: false, default: ""}
+        - {name: ca_cert, type: string, description: PEM CA 证书路径；与 insecure=yes 互斥, required: false, default: ""}
+        - {name: insecure, type: string, description: 是否显式关闭 TLS 证书与主机名验证, required: false, default: "no", options: ["yes", "no"]}
+      outputs:
+        - {name: ok, description: 请求是否成功, type: bool, required: true, json_path: ok}
+        - {name: status, description: HTTP 状态码, type: number, required: false, json_path: status}
+        - {name: action, description: 执行动作, type: string, required: true, json_path: action}
+        - {name: error, description: 错误摘要, type: string, required: false, json_path: error}
+      confirm:
+        required: false
+
+    - id: elasticsearch.ops.index
+      name: 索引管理
+      category: elasticsearch
+      description: 获取、创建、更新 settings 或删除索引；由于包含变更动作，本工具统一要求确认
+      tags: [elasticsearch, index, settings, delete]
+      command: scripts/index.sh
+      args:
+        - "{{ .action }}"
+        - --index
+        - "{{ .index }}"
+        - --body
+        - "{{ .body }}"
+        - --url
+        - "{{ .url }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --username
+        - "{{ .username }}"
+        - --ca-cert
+        - "{{ .ca_cert }}"
+        - --insecure
+        - "{{ .insecure }}"
+      workdir: .
+      timeout: 1m
+      parameters:
+        - {name: action, type: string, description: get/create/update/delete；update 仅更新 settings, required: true, default: get, options: [get, create, update, delete]}
+        - {name: index, type: string, description: 索引名，客户端会完整 URL 编码, required: true}
+        - {name: body, type: string, description: create/update 的 JSON 对象；get/delete 留空, required: false, default: ""}
+        - {name: url, type: string, description: ES 基础 URL，不得嵌入凭据, required: false, default: "http://127.0.0.1:9200"}
+        - {name: timeout, type: string, description: 单次请求超时秒数, required: false, default: "30"}
+        - {name: username, type: string, description: Basic 用户名；密码仅从 ES_PASSWORD 环境变量读取, required: false, default: ""}
+        - {name: ca_cert, type: string, description: PEM CA 证书路径；与 insecure=yes 互斥, required: false, default: ""}
+        - {name: insecure, type: string, description: 是否显式关闭 TLS 证书与主机名验证, required: false, default: "no", options: ["yes", "no"]}
+      outputs:
+        - {name: ok, description: 请求是否成功, type: bool, required: true, json_path: ok}
+        - {name: status, description: HTTP 状态码, type: number, required: false, json_path: status}
+        - {name: action, description: 执行动作, type: string, required: true, json_path: action}
+        - {name: error, description: 错误摘要, type: string, required: false, json_path: error}
+      confirm:
+        required: true
+        message: 确认执行 Elasticsearch 索引操作？create/update/delete 会修改集群，请核对 URL、索引名和 JSON body；delete 不可轻易恢复。
+
+    - id: elasticsearch.ops.document
+      name: 文档管理
+      category: elasticsearch
+      description: 获取、创建或覆盖、局部更新、删除文档；由于包含变更动作，本工具统一要求确认
+      tags: [elasticsearch, document, crud, delete]
+      command: scripts/document.sh
+      args:
+        - "{{ .action }}"
+        - --index
+        - "{{ .index }}"
+        - --id
+        - "{{ .document_id }}"
+        - --body
+        - "{{ .body }}"
+        - --url
+        - "{{ .url }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --username
+        - "{{ .username }}"
+        - --ca-cert
+        - "{{ .ca_cert }}"
+        - --insecure
+        - "{{ .insecure }}"
+      workdir: .
+      timeout: 1m
+      parameters:
+        - {name: action, type: string, description: get/index/update/delete；index 为创建或覆盖, required: true, default: get, options: [get, index, update, delete]}
+        - {name: index, type: string, description: 索引名，客户端会完整 URL 编码, required: true}
+        - {name: document_id, type: string, description: 文档 ID，客户端会完整 URL 编码, required: true}
+        - {name: body, type: string, description: index/update 的 JSON 对象；get/delete 留空, required: false, default: ""}
+        - {name: url, type: string, description: ES 基础 URL，不得嵌入凭据, required: false, default: "http://127.0.0.1:9200"}
+        - {name: timeout, type: string, description: 单次请求超时秒数, required: false, default: "30"}
+        - {name: username, type: string, description: Basic 用户名；密码仅从 ES_PASSWORD 环境变量读取, required: false, default: ""}
+        - {name: ca_cert, type: string, description: PEM CA 证书路径；与 insecure=yes 互斥, required: false, default: ""}
+        - {name: insecure, type: string, description: 是否显式关闭 TLS 证书与主机名验证, required: false, default: "no", options: ["yes", "no"]}
+      outputs:
+        - {name: ok, description: 请求是否成功, type: bool, required: true, json_path: ok}
+        - {name: status, description: HTTP 状态码, type: number, required: false, json_path: status}
+        - {name: action, description: 执行动作, type: string, required: true, json_path: action}
+        - {name: error, description: 错误摘要, type: string, required: false, json_path: error}
+      confirm:
+        required: true
+        message: 确认执行 Elasticsearch 文档操作？index/update/delete 会修改数据，请核对 URL、索引、文档 ID 和 JSON body。
+
+    - id: elasticsearch.ops.search
+      name: JSON DSL 搜索
+      category: elasticsearch
+      description: 使用 JSON query、from 和 size 搜索指定索引或全部索引，不修改数据
+      tags: [elasticsearch, search, query, readonly]
+      command: scripts/search.sh
+      args:
+        - --index
+        - "{{ .index }}"
+        - --query
+        - "{{ .query }}"
+        - --from
+        - "{{ .from }}"
+        - --size
+        - "{{ .size }}"
+        - --url
+        - "{{ .url }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --username
+        - "{{ .username }}"
+        - --ca-cert
+        - "{{ .ca_cert }}"
+        - --insecure
+        - "{{ .insecure }}"
+      workdir: .
+      timeout: 1m
+      parameters:
+        - {name: index, type: string, description: 索引名；留空搜索全部索引, required: false, default: ""}
+        - {name: query, type: string, description: query 字段的 JSON 对象，而非完整搜索 body, required: false, default: '{"match_all": {}}'}
+        - {name: from, type: string, description: 非负结果偏移量, required: false, default: "0"}
+        - {name: size, type: string, description: 非负返回条数, required: false, default: "10"}
+        - {name: url, type: string, description: ES 基础 URL，不得嵌入凭据, required: false, default: "http://127.0.0.1:9200"}
+        - {name: timeout, type: string, description: 单次请求超时秒数, required: false, default: "30"}
+        - {name: username, type: string, description: Basic 用户名；密码仅从 ES_PASSWORD 环境变量读取, required: false, default: ""}
+        - {name: ca_cert, type: string, description: PEM CA 证书路径；与 insecure=yes 互斥, required: false, default: ""}
+        - {name: insecure, type: string, description: 是否显式关闭 TLS 证书与主机名验证, required: false, default: "no", options: ["yes", "no"]}
+      outputs:
+        - {name: ok, description: 请求是否成功, type: bool, required: true, json_path: ok}
+        - {name: status, description: HTTP 状态码, type: number, required: false, json_path: status}
+        - {name: action, description: 执行动作, type: string, required: true, json_path: action}
+        - {name: error, description: 错误摘要, type: string, required: false, json_path: error}
+      confirm:
+        required: false
