@@ -38,7 +38,9 @@ export function detectLogLevel(text) {
   if (!lower) return 'log'
   if (lower.includes('play recap') || lower.includes('task [') || lower.includes('play [')) return 'header'
   if (lower.includes('fatal:') || lower.includes('fatal error') || lower.includes('fatal]')) return 'fatal'
-  if (lower.includes('error') || lower.includes('failed:') || lower.includes('failed]') || lower.includes('❌')) return 'error'
+  // error/errors 作为独立词出现时才是错误；避免把 error_prone 或 error-prone 依赖名误标。
+  const hasErrorToken = /(^|[^a-z0-9_-])errors?(?=$|[^a-z0-9_-])/.test(lower)
+  if (hasErrorToken || lower.includes('failed:') || lower.includes('failed]') || lower.includes('❌')) return 'error'
   if (lower.includes('warning') || lower.includes('[warn]') || lower.includes('⚠')) return 'warning'
   if (lower.includes('changed:') || lower.includes('changed]')) return 'changed'
   if (lower.includes('ok:') || lower.includes('ok]') || lower.includes('skipping:') || lower.includes('skipped]')) return 'ok'
