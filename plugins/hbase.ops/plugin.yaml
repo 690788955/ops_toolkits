@@ -1,0 +1,252 @@
+id: hbase.ops
+name: HBase 运维工具
+version: 1.0.0
+description: 面向 HBase 1.2.6.1 的只读巡检、配置脱敏查看、表查询与 systemd 服务控制，识别 Hadoop 3.3.6 和 ZooKeeper 3.9.3
+author: ops-team
+
+contributes:
+  categories:
+    - id: hbase
+      name: HBase 运维
+      description: HBase 集群健康检查、配置查看、表查询与服务控制
+
+  tools:
+    - id: hbase.ops.health
+      name: HBase 健康检查
+      category: hbase
+      description: 只读检查 HBase/Hadoop/ZooKeeper 版本、HMaster/RegionServer 进程及 hbase status
+      tags: [hbase, hadoop, zookeeper, health, readonly]
+      command: scripts/health.sh
+      args:
+        - --hbase-home
+        - "{{ .hbase_home }}"
+        - --hbase-bin
+        - "{{ .hbase_bin }}"
+        - --hadoop-home
+        - "{{ .hadoop_home }}"
+        - --zookeeper-home
+        - "{{ .zookeeper_home }}"
+        - --java-home
+        - "{{ .java_home }}"
+      workdir: .
+      timeout: 2m
+      help:
+        usage: opsctl run tool hbase.ops.health [--set hbase_home=/opt/hbase] [--set hadoop_home=/opt/hadoop] [--set zookeeper_home=/opt/zookeeper]
+        examples:
+          - opsctl run tool hbase.ops.health --no-prompt
+          - opsctl run tool hbase.ops.health --set hbase_home=/opt/hbase --set hadoop_home=/opt/hadoop --set zookeeper_home=/opt/zookeeper --no-prompt
+      parameters:
+        - name: hbase_home
+          type: string
+          description: HBase 安装目录；留空使用 HBASE_HOME 或 PATH 中的 hbase
+          required: false
+          default: ""
+        - name: hbase_bin
+          type: string
+          description: hbase 可执行文件完整路径；优先级高于 hbase_home/HBASE_HOME
+          required: false
+          default: ""
+        - name: hadoop_home
+          type: string
+          description: Hadoop 安装目录；留空使用 HADOOP_HOME 或 PATH 中的 hadoop
+          required: false
+          default: ""
+        - name: zookeeper_home
+          type: string
+          description: ZooKeeper 安装目录；留空使用 ZOOKEEPER_HOME 或 PATH 中的 zkServer.sh
+          required: false
+          default: ""
+        - name: java_home
+          type: string
+          description: JDK 安装目录，用于定位 bin/jps；留空使用 JAVA_HOME 或 PATH
+          required: false
+          default: ""
+      confirm:
+        required: false
+
+    - id: hbase.ops.config
+      name: HBase 配置脱敏查看
+      category: hbase
+      description: 只读查看 hbase-site.xml，隐藏 password、secret、token、keytab 等敏感属性值
+      tags: [hbase, config, readonly, redaction]
+      command: scripts/config.sh
+      args:
+        - --hbase-home
+        - "{{ .hbase_home }}"
+        - --config-file
+        - "{{ .config_file }}"
+      workdir: .
+      timeout: 30s
+      help:
+        usage: opsctl run tool hbase.ops.config [--set hbase_home=/opt/hbase] [--set config_file=/path/to/hbase-site.xml]
+        examples:
+          - opsctl run tool hbase.ops.config --set hbase_home=/opt/hbase --no-prompt
+          - opsctl run tool hbase.ops.config --set config_file=/etc/hbase/conf/hbase-site.xml --no-prompt
+      parameters:
+        - name: hbase_home
+          type: string
+          description: HBase 安装目录；默认读取其 conf/hbase-site.xml，留空使用 HBASE_HOME/HBASE_CONF_DIR
+          required: false
+          default: ""
+        - name: config_file
+          type: string
+          description: hbase-site.xml 完整路径；优先级高于安装目录推导
+          required: false
+          default: ""
+      confirm:
+        required: false
+
+    - id: hbase.ops.table
+      name: HBase 表只读查询
+      category: hbase
+      description: 通过固定 action 执行 list、describe 或最多 100 行的 scan，不接受自由 HBase shell 脚本
+      tags: [hbase, table, scan, readonly]
+      command: scripts/table.sh
+      args:
+        - --action
+        - "{{ .action }}"
+        - --table
+        - "{{ .table }}"
+        - --limit
+        - "{{ .limit }}"
+        - --hbase-home
+        - "{{ .hbase_home }}"
+        - --hbase-bin
+        - "{{ .hbase_bin }}"
+        - --hadoop-home
+        - "{{ .hadoop_home }}"
+        - --zookeeper-home
+        - "{{ .zookeeper_home }}"
+      workdir: .
+      timeout: 2m
+      help:
+        usage: opsctl run tool hbase.ops.table --set action=list|describe|scan [--set table=namespace:table] [--set limit=10]
+        examples:
+          - opsctl run tool hbase.ops.table --set action=list --no-prompt
+          - opsctl run tool hbase.ops.table --set action=describe --set table=default:events --no-prompt
+          - opsctl run tool hbase.ops.table --set action=scan --set table=default:events --set limit=20 --no-prompt
+      parameters:
+        - name: action
+          type: string
+          description: 固定只读动作
+          required: true
+          default: list
+          options:
+            - list
+            - describe
+            - scan
+        - name: table
+          type: string
+          description: describe/scan 的目标表，可带 namespace；list 时必须留空
+          required: false
+          default: ""
+        - name: limit
+          type: string
+          description: scan 最大返回行数，1 到 100，默认 10；脚本不接受超限值
+          required: false
+          default: "10"
+        - name: hbase_home
+          type: string
+          description: HBase 安装目录；留空使用 HBASE_HOME 或 PATH 中的 hbase
+          required: false
+          default: ""
+        - name: hbase_bin
+          type: string
+          description: hbase 可执行文件完整路径；优先级高于 hbase_home/HBASE_HOME
+          required: false
+          default: ""
+        - name: hadoop_home
+          type: string
+          description: Hadoop 安装目录，执行 HBase shell 前导出为 HADOOP_HOME
+          required: false
+          default: ""
+        - name: zookeeper_home
+          type: string
+          description: ZooKeeper 安装目录，执行 HBase shell 前导出为 ZOOKEEPER_HOME
+          required: false
+          default: ""
+      confirm:
+        required: false
+
+    - id: hbase.ops.service
+      name: HBase 服务控制
+      category: hbase
+      description: 通过 systemctl 查询或控制 master/regionserver；服务名可配置，变更动作需确认
+      tags: [hbase, service, systemd, restart]
+      command: scripts/service.sh
+      args:
+        - --action
+        - "{{ .action }}"
+        - --role
+        - "{{ .role }}"
+        - --master-service
+        - "{{ .master_service }}"
+        - --regionserver-service
+        - "{{ .regionserver_service }}"
+        - --hbase-home
+        - "{{ .hbase_home }}"
+        - --hbase-bin
+        - "{{ .hbase_bin }}"
+        - --hadoop-home
+        - "{{ .hadoop_home }}"
+        - --zookeeper-home
+        - "{{ .zookeeper_home }}"
+      workdir: .
+      timeout: 5m
+      help:
+        usage: opsctl run tool hbase.ops.service --set action=status|start|stop|restart --set role=master|regionserver
+        examples:
+          - opsctl run tool hbase.ops.service --set action=status --set role=master
+          - opsctl run tool hbase.ops.service --set action=restart --set role=regionserver --set regionserver_service=hbase-regionserver.service
+      parameters:
+        - name: action
+          type: string
+          description: 服务操作；start/stop/restart 会改变集群可用性
+          required: true
+          default: status
+          options:
+            - status
+            - start
+            - stop
+            - restart
+        - name: role
+          type: string
+          description: 目标 HBase 角色
+          required: true
+          default: master
+          options:
+            - master
+            - regionserver
+        - name: master_service
+          type: string
+          description: HMaster 的 systemd 服务名，可带 .service；仅允许安全命名字符
+          required: false
+          default: hbase-master
+        - name: regionserver_service
+          type: string
+          description: RegionServer 的 systemd 服务名，可带 .service；仅允许安全命名字符
+          required: false
+          default: hbase-regionserver
+        - name: hbase_home
+          type: string
+          description: HBase 安装目录；导出供服务包装环境使用，不改写 unit 文件
+          required: false
+          default: ""
+        - name: hbase_bin
+          type: string
+          description: hbase 可执行文件路径；导出供服务包装环境使用，不改写 unit 文件
+          required: false
+          default: ""
+        - name: hadoop_home
+          type: string
+          description: Hadoop 安装目录；导出供服务包装环境使用，不改写 unit 文件
+          required: false
+          default: ""
+        - name: zookeeper_home
+          type: string
+          description: ZooKeeper 安装目录；导出供服务包装环境使用，不改写 unit 文件
+          required: false
+          default: ""
+      confirm:
+        required: true
+        message: 确认对目标 HBase systemd 服务执行操作？status 为只读；start 会改变运行状态，stop/restart 可能中断 HMaster 控制面或 RegionServer 读写服务。请核对节点、角色、服务名与变更窗口，并确认已有可用副本和回退方案。
