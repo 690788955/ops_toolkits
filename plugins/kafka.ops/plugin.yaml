@@ -1,0 +1,474 @@
+id: kafka.ops
+name: Kafka 运维工具集
+version: 1.0.0
+description: 使用 Kafka 自带 CLI 检查连接、管理 topic 与配置、查看消费组并控制 Kafka 服务
+author: ops-team
+
+contributes:
+  categories:
+    - id: kafka
+      name: Kafka 运维
+      description: Kafka 集群只读巡检与受确认的变更操作
+
+  tools:
+    - id: kafka.ops.connection
+      name: Broker API 版本检查
+      category: kafka
+      description: 通过 broker API versions 检查 bootstrap-server 连通性与协议能力
+      tags: [kafka, connection, api-versions, readonly]
+      command: scripts/connection.sh
+      args:
+        - --action
+        - versions
+        - --bootstrap-server
+        - "{{ .bootstrap_server }}"
+        - --command-config
+        - "{{ .command_config }}"
+        - --kafka-home
+        - "{{ .kafka_home }}"
+        - --kafka-bin
+        - "{{ .kafka_bin }}"
+        - --timeout
+        - "{{ .timeout }}"
+      workdir: .
+      timeout: 2m
+      parameters:
+        - name: bootstrap_server
+          type: string
+          description: Kafka bootstrap-server，例如 broker1:9092 或逗号分隔的 broker 列表
+          required: true
+        - name: command_config
+          type: string
+          description: 可选的 Kafka client command-config 文件路径，用于复用 SASL/SSL 配置
+          required: false
+          default: ""
+        - name: kafka_home
+          type: string
+          description: Kafka 安装根目录；脚本使用其 bin 子目录，kafka_bin 优先
+          required: false
+          default: ""
+        - name: kafka_bin
+          type: string
+          description: Kafka CLI 所在目录；留空且未设置 kafka_home 时从 PATH 查找
+          required: false
+          default: ""
+        - name: timeout
+          type: string
+          description: Kafka client 请求超时，1000-3600000 毫秒
+          required: false
+          default: "30000"
+      confirm:
+        required: false
+
+    - id: kafka.ops.topic
+      name: Topic 查询
+      category: kafka
+      description: 列出 topic 或查看指定 topic 的分区与副本详情
+      tags: [kafka, topic, list, describe, readonly]
+      command: scripts/topic.sh
+      args:
+        - --action
+        - "{{ .action }}"
+        - --bootstrap-server
+        - "{{ .bootstrap_server }}"
+        - --command-config
+        - "{{ .command_config }}"
+        - --kafka-home
+        - "{{ .kafka_home }}"
+        - --kafka-bin
+        - "{{ .kafka_bin }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --topic
+        - "{{ .topic }}"
+      workdir: .
+      timeout: 5m
+      parameters:
+        - name: action
+          type: string
+          description: list 列出全部 topic；describe 查看指定 topic
+          required: true
+          default: list
+          options: [list, describe]
+        - name: bootstrap_server
+          type: string
+          description: Kafka bootstrap-server，例如 broker1:9092 或逗号分隔的 broker 列表
+          required: true
+        - name: command_config
+          type: string
+          description: 可选的 Kafka client command-config 文件路径
+          required: false
+          default: ""
+        - name: kafka_home
+          type: string
+          description: Kafka 安装根目录，kafka_bin 优先
+          required: false
+          default: ""
+        - name: kafka_bin
+          type: string
+          description: Kafka CLI 所在目录
+          required: false
+          default: ""
+        - name: timeout
+          type: string
+          description: Kafka client 请求超时，1000-3600000 毫秒
+          required: false
+          default: "30000"
+        - name: topic
+          type: string
+          description: describe 时的 topic 名称
+          required: false
+          default: ""
+      confirm:
+        required: false
+
+    - id: kafka.ops.topic_write
+      name: Topic 变更
+      category: kafka
+      description: 创建、删除 topic 或增加分区；所有动作均需二次确认
+      tags: [kafka, topic, create, delete, partitions, change]
+      command: scripts/topic.sh
+      args:
+        - --action
+        - "{{ .action }}"
+        - --bootstrap-server
+        - "{{ .bootstrap_server }}"
+        - --command-config
+        - "{{ .command_config }}"
+        - --kafka-home
+        - "{{ .kafka_home }}"
+        - --kafka-bin
+        - "{{ .kafka_bin }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --topic
+        - "{{ .topic }}"
+        - --partitions
+        - "{{ .partitions }}"
+        - --replication-factor
+        - "{{ .replication_factor }}"
+      workdir: .
+      timeout: 10m
+      parameters:
+        - name: action
+          type: string
+          description: create 创建、delete 删除、partitions 增加分区
+          required: true
+          options: [create, delete, partitions]
+        - name: bootstrap_server
+          type: string
+          description: Kafka bootstrap-server
+          required: true
+        - name: command_config
+          type: string
+          description: 可选的 Kafka client command-config 文件路径
+          required: false
+          default: ""
+        - name: kafka_home
+          type: string
+          description: Kafka 安装根目录，kafka_bin 优先
+          required: false
+          default: ""
+        - name: kafka_bin
+          type: string
+          description: Kafka CLI 所在目录
+          required: false
+          default: ""
+        - name: timeout
+          type: string
+          description: Kafka client 请求超时，1000-3600000 毫秒
+          required: false
+          default: "30000"
+        - name: topic
+          type: string
+          description: 目标 topic 名称
+          required: true
+        - name: partitions
+          type: string
+          description: create 的初始分区数，或 partitions 动作的新分区总数（只能增加）
+          required: false
+          default: "1"
+        - name: replication_factor
+          type: string
+          description: create 时的副本因子
+          required: false
+          default: "1"
+      confirm:
+        required: true
+        message: 确认变更 Kafka topic？创建会占用集群资源，删除会丢失数据，分区只能增加且不可回退，请核对集群、topic 与变更窗口。
+
+    - id: kafka.ops.config
+      name: Topic/Broker 配置查询
+      category: kafka
+      description: 查看 topic 或指定 broker ID 的动态配置
+      tags: [kafka, config, describe, readonly]
+      command: scripts/config.sh
+      args:
+        - --action
+        - describe
+        - --entity-type
+        - "{{ .entity_type }}"
+        - --bootstrap-server
+        - "{{ .bootstrap_server }}"
+        - --command-config
+        - "{{ .command_config }}"
+        - --kafka-home
+        - "{{ .kafka_home }}"
+        - --kafka-bin
+        - "{{ .kafka_bin }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --topic
+        - "{{ .topic }}"
+        - --broker-id
+        - "{{ .broker_id }}"
+      workdir: .
+      timeout: 5m
+      parameters:
+        - name: entity_type
+          type: string
+          description: topic 查询 topic 配置；broker 查询指定 broker ID 的配置
+          required: true
+          default: topic
+          options: [topic, broker]
+        - name: bootstrap_server
+          type: string
+          description: Kafka bootstrap-server
+          required: true
+        - name: command_config
+          type: string
+          description: 可选的 Kafka client command-config 文件路径
+          required: false
+          default: ""
+        - name: kafka_home
+          type: string
+          description: Kafka 安装根目录，kafka_bin 优先
+          required: false
+          default: ""
+        - name: kafka_bin
+          type: string
+          description: Kafka CLI 所在目录
+          required: false
+          default: ""
+        - name: timeout
+          type: string
+          description: Kafka client 请求超时，1000-3600000 毫秒
+          required: false
+          default: "30000"
+        - name: topic
+          type: string
+          description: entity_type=topic 时的 topic 名称
+          required: false
+          default: ""
+        - name: broker_id
+          type: string
+          description: entity_type=broker 时的非负整数 broker ID
+          required: false
+          default: ""
+      confirm:
+        required: false
+
+    - id: kafka.ops.config_write
+      name: Topic 配置变更
+      category: kafka
+      description: 设置或取消设置 topic 动态配置；敏感配置值不会由脚本回显
+      tags: [kafka, config, set, unset, change]
+      command: scripts/config.sh
+      args:
+        - --action
+        - "{{ .action }}"
+        - --entity-type
+        - topic
+        - --bootstrap-server
+        - "{{ .bootstrap_server }}"
+        - --command-config
+        - "{{ .command_config }}"
+        - --kafka-home
+        - "{{ .kafka_home }}"
+        - --kafka-bin
+        - "{{ .kafka_bin }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --topic
+        - "{{ .topic }}"
+        - --config-key
+        - "{{ .config_key }}"
+        - --config-value
+        - "{{ .config_value }}"
+      workdir: .
+      timeout: 10m
+      parameters:
+        - name: action
+          type: string
+          description: set 设置配置值；unset 删除动态配置覆盖并恢复默认值
+          required: true
+          options: [set, unset]
+        - name: bootstrap_server
+          type: string
+          description: Kafka bootstrap-server
+          required: true
+        - name: command_config
+          type: string
+          description: 可选的 Kafka client command-config 文件路径
+          required: false
+          default: ""
+        - name: kafka_home
+          type: string
+          description: Kafka 安装根目录，kafka_bin 优先
+          required: false
+          default: ""
+        - name: kafka_bin
+          type: string
+          description: Kafka CLI 所在目录
+          required: false
+          default: ""
+        - name: timeout
+          type: string
+          description: Kafka client 请求超时，1000-3600000 毫秒
+          required: false
+          default: "30000"
+        - name: topic
+          type: string
+          description: 目标 topic 名称
+          required: true
+        - name: config_key
+          type: string
+          description: topic 配置键，例如 retention.ms 或 cleanup.policy
+          required: true
+        - name: config_value
+          type: string
+          description: set 时的配置值；unset 忽略。禁止换行与逗号，输入按敏感参数处理
+          required: false
+          default: ""
+          sensitive: true
+      confirm:
+        required: true
+        message: 确认变更 topic 动态配置？请核对集群、topic 与配置键；错误配置可能影响保留策略、容量、性能或客户端行为。
+
+    - id: kafka.ops.group
+      name: 消费组查询
+      category: kafka
+      description: 列出消费组或查看指定消费组的成员与位点详情
+      tags: [kafka, consumer-group, list, describe, readonly]
+      command: scripts/group.sh
+      args:
+        - --action
+        - "{{ .action }}"
+        - --bootstrap-server
+        - "{{ .bootstrap_server }}"
+        - --command-config
+        - "{{ .command_config }}"
+        - --kafka-home
+        - "{{ .kafka_home }}"
+        - --kafka-bin
+        - "{{ .kafka_bin }}"
+        - --timeout
+        - "{{ .timeout }}"
+        - --group
+        - "{{ .group }}"
+      workdir: .
+      timeout: 5m
+      parameters:
+        - name: action
+          type: string
+          description: list 列出消费组；describe 查看指定消费组
+          required: true
+          default: list
+          options: [list, describe]
+        - name: bootstrap_server
+          type: string
+          description: Kafka bootstrap-server
+          required: true
+        - name: command_config
+          type: string
+          description: 可选的 Kafka client command-config 文件路径
+          required: false
+          default: ""
+        - name: kafka_home
+          type: string
+          description: Kafka 安装根目录，kafka_bin 优先
+          required: false
+          default: ""
+        - name: kafka_bin
+          type: string
+          description: Kafka CLI 所在目录
+          required: false
+          default: ""
+        - name: timeout
+          type: string
+          description: Kafka client 请求超时，1000-3600000 毫秒
+          required: false
+          default: "30000"
+        - name: group
+          type: string
+          description: describe 时的消费组名称
+          required: false
+          default: ""
+      confirm:
+        required: false
+
+    - id: kafka.ops.service
+      name: Kafka 服务状态
+      category: kafka
+      description: 通过 systemctl 或 service 查看本机 Kafka 服务状态
+      tags: [kafka, service, status, readonly]
+      command: scripts/service.sh
+      args:
+        - --action
+        - status
+        - --service-name
+        - "{{ .service_name }}"
+        - --service-manager
+        - "{{ .service_manager }}"
+      workdir: .
+      timeout: 2m
+      parameters:
+        - name: service_name
+          type: string
+          description: 本机服务名，默认 kafka
+          required: false
+          default: kafka
+        - name: service_manager
+          type: string
+          description: auto 自动探测 systemctl/service，也可固定选择一种
+          required: false
+          default: auto
+          options: [auto, systemctl, service]
+      confirm:
+        required: false
+
+    - id: kafka.ops.service_write
+      name: Kafka 服务控制
+      category: kafka
+      description: 启动、停止或重启本机 Kafka 服务；所有动作均需二次确认
+      tags: [kafka, service, start, stop, restart, change]
+      command: scripts/service.sh
+      args:
+        - --action
+        - "{{ .action }}"
+        - --service-name
+        - "{{ .service_name }}"
+        - --service-manager
+        - "{{ .service_manager }}"
+      workdir: .
+      timeout: 10m
+      parameters:
+        - name: action
+          type: string
+          description: start 启动、stop 停止、restart 重启本机 Kafka 服务
+          required: true
+          options: [start, stop, restart]
+        - name: service_name
+          type: string
+          description: 本机服务名，默认 kafka
+          required: false
+          default: kafka
+        - name: service_manager
+          type: string
+          description: auto 自动探测 systemctl/service，也可固定选择一种
+          required: false
+          default: auto
+          options: [auto, systemctl, service]
+      confirm:
+        required: true
+        message: 确认变更本机 Kafka 服务状态？停止或重启会中断该 broker 流量并可能触发副本下线、Leader 切换或客户端重连，请核对节点与变更窗口。
